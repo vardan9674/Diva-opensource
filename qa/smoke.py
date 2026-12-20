@@ -61,7 +61,7 @@ def pid():
 def crashes():
     """Crash and freeze reports for Dive since the logs were last cleared."""
     text = adb("logcat", "-b", "crash", "-d")
-    blocks = [b for b in re.split(r"(?=.*FATAL EXCEPTION|.*\*\*\* \*\*\*)", text) if PKG in b]
+    blocks = [b for b in re.split(r"(?=.*FATAL EXCEPTION|.*\*\*\* \*\*\*)", text) if PKG in b and "shell-induced crash" not in b]  # forced by the last stage
     anr = [l for l in adb("logcat", "-d", "-s", "ActivityManager:E").splitlines() if f"ANR in {PKG}" in l]
     return "\n".join(blocks + anr).strip()
 
@@ -111,7 +111,7 @@ def nodes():
         start = text.find("<?xml")
         if start >= 0:
             try:
-                return list(ET.fromstring(text[start:]).iter("node"))
+                return [dict(n.attrib) for n in ET.fromstring(text[start:]).iter("node")]
             except ET.ParseError:
                 pass
         time.sleep(1)
@@ -185,9 +185,18 @@ def set_service(on):
         sh("settings put secure accessibility_enabled 0")
 
 
+def input_open():
+    """The bar is about 50-72dp tall on its own and over 80dp with the typing row open."""
+    frame = overlay_frame()
+    return bool(frame) and (frame[3] - frame[1]) / density() > 80
+
+
 def type_command(words):
-    tap_bar(2)
-    time.sleep(1.5)
+    if not input_open():
+        tap_bar(2)
+        if not until(input_open, 8):
+            raise RuntimeError("typing row did not open")
+    time.sleep(1.5)  # let the keyboard attach
     sh("input text '" + words.replace(" ", "%s") + "'")
     time.sleep(.5)
     sh("input keyevent KEYCODE_ENTER")
@@ -364,11 +373,9 @@ def _():
 def _():
     launch()
     sh(f"am crash {PKG}")
-    if not until(lambda: not pid(), 10):
-        return "forced crash did not stop the app"
-    time.sleep(2)
-    clear_logs()  # that crash was on purpose
-    sh("input keyevent KEYCODE_HOME")
+    if not until(lambda: "last-crash.txt" in sh(f"run-as {PKG} ls files"), 15):
+        return "crash report was not saved"
+    sh(f"am force-stop {PKG}")
     launch()
     if on_screen("Dive crashed last time") is None:
         return "crash report was not shown"

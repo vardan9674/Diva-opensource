@@ -222,10 +222,10 @@ class MainActivity : Activity() {
         col.addView(tryCard)
 
         scroll = ScrollView(this).apply { setBackgroundColor(BG); addView(col) }
-        // Android 15+ draws edge-to-edge: keep content clear of the status and nav bars.
+        // Android 15+ draws edge-to-edge: keep content clear of the status bar, nav bar and keyboard.
         scroll.setOnApplyWindowInsetsListener { _, insets ->
             val b = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
-            col.setPadding(dp(16), b.top + dp(20), dp(16), b.bottom + dp(48))
+            scroll.setPadding(0, b.top, 0, b.bottom)
             insets
         }
         setContentView(scroll)
