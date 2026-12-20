@@ -447,7 +447,12 @@ class MainActivity : Activity() {
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { onChange(s?.toString()?.trim().orEmpty()) }
+            // Changing inputType also fires this, even while the screen is still being built: only report real edits.
+            private var last = value.trim()
+            override fun afterTextChanged(s: Editable?) {
+                val now = s?.toString()?.trim().orEmpty()
+                if (now != last) { last = now; onChange(now) }
+            }
         })
     }
 
