@@ -24,11 +24,21 @@ import android.widget.TextView
  * All methods are safe to call from any thread.
  */
 class Overlay(private val svc: AgentService) {
+    private companion object {
+        val IDLE = Color.rgb(120, 126, 138)
+        val THINK = Color.rgb(124, 156, 255)
+        val DONE = Color.rgb(61, 220, 132)
+        val ALERT = Color.rgb(255, 107, 107)
+        val LISTEN = Color.rgb(255, 82, 82)
+        val ASK = Color.rgb(255, 184, 77)
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private val wm = svc.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var root: LinearLayout? = null
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var status: TextView
+    private lateinit var dot: View
     private lateinit var mic: TextView
     private lateinit var inputRow: LinearLayout
     private lateinit var input: EditText
@@ -41,18 +51,25 @@ class Overlay(private val svc: AgentService) {
 
     private fun btn(label: String, onClick: () -> Unit) = TextView(svc).apply {
         text = label; textSize = 18f; setTextColor(Color.WHITE)
-        setPadding(dp(10), dp(6), dp(10), dp(6))
+        setPadding(dp(11), dp(8), dp(11), dp(8))
         setOnClickListener { onClick() }
     }
 
     fun show() = ui {
         if (root != null) { root?.visibility = View.VISIBLE; return@ui }
-        val bg = GradientDrawable().apply { setColor(Color.argb(235, 20, 22, 28)); cornerRadius = dp(22).toFloat() }
+        val bg = GradientDrawable().apply {
+            setColor(Color.argb(240, 18, 20, 26)); cornerRadius = dp(26).toFloat()
+            setStroke(dp(1), Color.argb(40, 255, 255, 255))
+        }
+        dot = View(svc).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(IDLE) }
+            layoutParams = LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginStart = dp(12) }
+        }
 
         status = TextView(svc).apply {
             text = "Dive ready"; setTextColor(Color.WHITE); textSize = 14f
             maxLines = 3; ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(12), dp(6), dp(4), dp(6))
+            setPadding(dp(10), dp(6), dp(4), dp(6))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         mic = btn("🎤") { svc.toggleListen() }
@@ -62,12 +79,14 @@ class Overlay(private val svc: AgentService) {
 
         val top = LinearLayout(svc).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(status); addView(mic); addView(kb); addView(stop); addView(hide)
+            addView(dot); addView(status); addView(mic); addView(kb); addView(stop); addView(hide)
         }
         attachDrag(status)
 
         input = EditText(svc).apply {
             hint = "Type a command…"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = GradientDrawable().apply { setColor(Color.argb(255, 32, 35, 43)); cornerRadius = dp(14).toFloat() }
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             imeOptions = EditorInfo.IME_ACTION_SEND; isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnEditorActionListener { _, id, ev ->
@@ -117,7 +136,19 @@ class Overlay(private val svc: AgentService) {
         status.text = "Dive (tap ⌨ or 🎤)"
     }
 
-    fun status(t: String) = ui { if (root != null) status.text = t }
+    fun status(t: String) = ui {
+        if (root == null) return@ui
+        status.text = t
+        val c = when {
+            t.startsWith("💭") || t.startsWith("▶") -> THINK
+            t.startsWith("✓") -> DONE
+            t.startsWith("⚠") || t.startsWith("🔒") -> ALERT
+            t.startsWith("🗣") || t.startsWith("Listening") -> LISTEN
+            t.startsWith("❓") -> ASK
+            else -> IDLE
+        }
+        (dot.background as GradientDrawable).setColor(c)
+    }
     fun setMic(on: Boolean) = ui { if (root != null) mic.text = if (on) "🔴" else "🎤" }
 
     fun setHidden(h: Boolean) = ui { root?.visibility = if (h) View.INVISIBLE else View.VISIBLE }
