@@ -267,7 +267,7 @@ class MainActivity : Activity() {
     }
 
     private fun fixNext() {
-        val next = stepList.firstOrNull { it.required && !it.done() } ?: stepList.firstOrNull { !it.done() }
+        val next = stepList.firstOrNull { it.required && !it.done() }
         if (next != null) { next.action(); return }
         AgentService.instance?.overlay?.show()
         moveTaskToBack(true)
