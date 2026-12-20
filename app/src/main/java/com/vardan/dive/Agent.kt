@@ -65,7 +65,8 @@ class Agent(private val svc: AgentService) {
             svc.overlay.status("➕ $t")
             return
         }
-        job = scope.launch { run(t) }
+        val previous = job
+        job = scope.launch { previous?.join(); run(t) } // a stopped run still clears the history on its way out
     }
 
     fun cancel(silent: Boolean = false) {

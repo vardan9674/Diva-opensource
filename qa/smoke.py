@@ -360,6 +360,24 @@ def _():
         return "\n".join(out.splitlines()[-30:])
 
 
+@stage("crash report screen")
+def _():
+    launch()
+    sh(f"am crash {PKG}")
+    if not until(lambda: not pid(), 10):
+        return "forced crash did not stop the app"
+    time.sleep(2)
+    clear_logs()  # that crash was on purpose
+    sh("input keyevent KEYCODE_HOME")
+    launch()
+    if on_screen("Dive crashed last time") is None:
+        return "crash report was not shown"
+    tap(on_screen("Open Dive"))
+    time.sleep(1)
+    if on_screen("Setup") is None and on_screen("step") is None:
+        return "normal screen did not open after the report"
+
+
 failed = [(n, p) for n, p in results if p]
 summary = [f"Android API {api}: {len(results) - len(failed)}/{len(results)} stages passed"]
 summary += [f"{'FAIL' if p else 'ok  '} {n}" for n, p in results]

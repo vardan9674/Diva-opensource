@@ -51,7 +51,10 @@ object Http {
     suspend fun post(url: String, headers: Map<String, String>, body: JSONObject): JSONObject =
         suspendCancellableCoroutine { cont ->
             val rb = Request.Builder().url(url).post(body.toString().toRequestBody(JSON))
-            headers.forEach { (k, v) -> rb.header(k, v) }
+            try { headers.forEach { (k, v) -> rb.header(k, v) } } catch (_: IllegalArgumentException) {
+                // OkHttp's own message would contain the key.
+                throw IOException("The API key has an invalid character. Paste it again in the Dive app.")
+            }
             val call = client.newCall(rb.build())
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
@@ -61,7 +64,10 @@ object Http {
 
                 override fun onResponse(call: Call, response: Response) {
                     response.use {
-                        val txt = it.body?.string().orEmpty()
+                        val txt = try { it.body?.string().orEmpty() } catch (e: IOException) {
+                            if (cont.isActive) cont.resumeWithException(e)
+                            return
+                        }
                         if (!it.isSuccessful) {
                             val msg = try {
                                 JSONObject(txt).optJSONObject("error")?.optString("message") ?: txt

@@ -2,6 +2,8 @@ package com.vardan.dive
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -99,6 +101,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        val crash = CrashLog.read(this)
+        if (crash != null) showCrash(crash) else buildUi()
+    }
+
+    private fun buildUi() {
         window.statusBarColor = BG
         window.navigationBarColor = BG
 
@@ -217,14 +224,29 @@ class MainActivity : Activity() {
         scroll = ScrollView(this).apply { setBackgroundColor(BG); addView(col) }
         // Android 15+ draws edge-to-edge: keep content clear of the status and nav bars.
         scroll.setOnApplyWindowInsetsListener { _, insets ->
-            val b = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+            val b = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
             col.setPadding(dp(16), b.top + dp(20), dp(16), b.bottom + dp(48))
             insets
         }
         setContentView(scroll)
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() { super.onResume(); if (::steps.isInitialized) refresh() }
+
+    /** Shown once after a crash. Kept simple so it still opens if the normal screen is what crashed. */
+    private fun showCrash(report: String) {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(56), dp(16), dp(56)) }
+        col.addView(text("Dive crashed last time", 22f, TEXT, bold = true))
+        col.addView(text("Copy this report and share it to get it fixed. It stays on your phone until you do.", 14f, SUB).padTop(6))
+        col.addView(pill("Copy report", ACCENT, Color.BLACK) {
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dive crash", report))
+            toast("Copied")
+        }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(16) })
+        col.addView(pill("Open Dive", FIELD, TEXT) { CrashLog.clear(this); buildUi(); refresh() }
+            .apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10) })
+        col.addView(text(report, 11f, SUB).apply { setPadding(0, dp(16), 0, 0); setTextIsSelectable(true) })
+        setContentView(ScrollView(this).apply { setBackgroundColor(BG); addView(col) })
+    }
 
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 

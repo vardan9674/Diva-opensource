@@ -72,14 +72,14 @@ class Voice(private val svc: AgentService) : RecognitionListener, TextToSpeech.O
     private fun restart(ms: Long) = main.postDelayed({ begin() }, ms)
 
     // ---------- RecognitionListener ----------
-    override fun onResults(b: Bundle) {
-        val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+    override fun onResults(b: Bundle?) {
+        val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
         if (!t.isNullOrEmpty()) { misses = 0; svc.submit(t) }
         restart(80)
     }
 
-    override fun onPartialResults(b: Bundle) {
-        val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+    override fun onPartialResults(b: Bundle?) {
+        val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
         if (!t.isNullOrBlank()) svc.overlay.status("🗣 $t")
     }
 
@@ -127,7 +127,9 @@ class Voice(private val svc: AgentService) : RecognitionListener, TextToSpeech.O
         if (!Prefs.speak || !ttsReady || text.isBlank()) return@ui
         speaking = true
         sr?.cancel()
-        tts.speak(text.take(400), TextToSpeech.QUEUE_FLUSH, null, "d" + System.nanoTime())
+        if (tts.speak(text.take(400), TextToSpeech.QUEUE_FLUSH, null, "d" + System.nanoTime()) == TextToSpeech.ERROR) {
+            speaking = false; begin()
+        }
     }
 
     fun shutdown() = ui {

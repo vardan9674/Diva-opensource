@@ -123,8 +123,8 @@ class Overlay(private val svc: AgentService) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(48) }
-        wm.addView(r, params)
-        root = r
+        // The service can be switched off just before a late status or question arrives.
+        try { wm.addView(r, params); root = r } catch (_: WindowManager.BadTokenException) {}
     }
 
     fun hide() = ui { root?.let { try { wm.removeView(it) } catch (_: Exception) {} }; root = null }
